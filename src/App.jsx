@@ -38,6 +38,29 @@ const STORAGE_KEY = 'salon_maroc_pos_v1';
 
 const DEFAULT_ADMIN_PIN = '1234';
 
+// Verrouillage après 3 codes PIN erronés, pendant 1 heure.
+const MAX_LOGIN_ATTEMPTS = 3;
+const LOGIN_LOCK_DURATION_MS = 60 * 60 * 1000;
+const LOGIN_LOCK_STORAGE_KEY = 'salon_ritaj_login_locks_v1';
+
+const loadLoginLocks = () => {
+  try {
+    const raw = localStorage.getItem(LOGIN_LOCK_STORAGE_KEY);
+    return raw ? JSON.parse(raw) : {};
+  } catch {
+    return {};
+  }
+};
+
+const formatLockRemaining = (ms) => {
+  const totalSeconds = Math.max(0, Math.ceil(ms / 1000));
+  const minutes = Math.floor(totalSeconds / 60);
+  const seconds = totalSeconds % 60;
+  return minutes > 0
+    ? `${minutes} min ${String(seconds).padStart(2, '0')} s`
+    : `${seconds} s`;
+};
+
 const INITIAL_WORKERS = [
   { id: 'w1', name: 'Salma', pin: '0000', active: true },
   { id: 'w2', name: 'Khadija', pin: '1111', active: true }
@@ -723,10 +746,92 @@ function LoginScreen({ adminPin, workers, onLogin }) {
   });
   const [pinInput, setPinInput] = useState('');
   const [errorMsg, setErrorMsg] = useState('');
+  const [loginLocks, setLoginLocks] = useState(loadLoginLocks);
+  const [now, setNow] = useState(() => Date.now());
 
   const activeWorkers = workers.filter((w) => w.active);
 
+  const currentLock = loginLocks[selectedProfile.id];
+  const lockRemainingMs =
+    currentLock?.lockedUntil && currentLock.lockedUntil > now
+      ? currentLock.lockedUntil - now
+      : 0;
+  const isLocked = lockRemainingMs > 0;
+  const failedAttempts =
+    currentLock?.lockedUntil && currentLock.lockedUntil > now
+      ? currentLock.attempts
+      : 0;
+
+  // Met à jour le compte à rebours chaque seconde.
+  useEffect(() => {
+    const interval = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(interval);
+  }, []);
+
+  const persistLocks = (nextLocks) => {
+    setLoginLocks(nextLocks);
+    try {
+      localStorage.setItem(
+        LOGIN_LOCK_STORAGE_KEY,
+        JSON.stringify(nextLocks)
+      );
+    } catch (e) {
+      console.error('Erreur sauvegarde verrouillage:', e);
+    }
+  };
+
+  const clearLock = (profileId) => {
+    if (!loginLocks[profileId]) return;
+    const next = { ...loginLocks };
+    delete next[profileId];
+    persistLocks(next);
+  };
+
+  // Supprime automatiquement les verrouillages arrivés à expiration.
+  useEffect(() => {
+    const expiredIds = Object.keys(loginLocks).filter(
+      (id) => loginLocks[id]?.lockedUntil && loginLocks[id].lockedUntil <= now
+    );
+    if (expiredIds.length === 0) return;
+
+    const next = { ...loginLocks };
+    expiredIds.forEach((id) => delete next[id]);
+    persistLocks(next);
+    setErrorMsg((message) =>
+      message?.startsWith('Trop de tentatives') ? '' : message
+    );
+  }, [now, loginLocks]);
+
+  const registerFailure = () => {
+    const previous = loginLocks[selectedProfile.id];
+    const previousAttempts =
+      previous?.lockedUntil && previous.lockedUntil > Date.now()
+        ? MAX_LOGIN_ATTEMPTS
+        : previous?.attempts || 0;
+    const attempts = previousAttempts + 1;
+    const lockedUntil =
+      attempts >= MAX_LOGIN_ATTEMPTS
+        ? Date.now() + LOGIN_LOCK_DURATION_MS
+        : 0;
+
+    persistLocks({
+      ...loginLocks,
+      [selectedProfile.id]: { attempts, lockedUntil }
+    });
+    setNow(Date.now());
+
+    if (lockedUntil) {
+      setErrorMsg('Trop de tentatives. Profil bloqué pendant 1 heure.');
+    } else {
+      setErrorMsg(
+        `Code PIN incorrect (${attempts}/${MAX_LOGIN_ATTEMPTS})`
+      );
+    }
+    setTimeout(() => setPinInput(''), 400);
+  };
+
   const handleDigit = (digit) => {
+    if (isLocked) return;
     setErrorMsg('');
     if (pinInput.length < 4) {
       const nextPin = pinInput + digit;
@@ -738,25 +843,28 @@ function LoginScreen({ adminPin, workers, onLogin }) {
   };
 
   const handleDelete = () => {
+    if (isLocked) return;
     setErrorMsg('');
     setPinInput((prev) => prev.slice(0, -1));
   };
 
   const verifyPin = (pinToCheck) => {
+    if (isLocked) return;
+
     if (selectedProfile.role === 'admin') {
       if (pinToCheck === adminPin) {
+        clearLock('admin');
         onLogin({ role: 'admin', id: 'admin', name: 'Admin' });
       } else {
-        setErrorMsg('Code PIN Admin incorrect');
-        setTimeout(() => setPinInput(''), 400);
+        registerFailure();
       }
     } else {
       const worker = activeWorkers.find((w) => w.id === selectedProfile.id);
       if (worker && worker.pin === pinToCheck) {
+        clearLock(worker.id);
         onLogin({ role: 'worker', id: worker.id, name: worker.name });
       } else {
-        setErrorMsg(`Code PIN incorrect pour ${selectedProfile.name}`);
-        setTimeout(() => setPinInput(''), 400);
+        registerFailure();
       }
     }
   };
@@ -844,7 +952,9 @@ function LoginScreen({ adminPin, workers, onLogin }) {
         {/* Saisie du Code PIN à 4 chiffres */}
         <div className="mb-4">
           <label className="block text-xs font-bold uppercase tracking-wider text-stone-400 mb-3 text-center">
-            2. Entrez le code PIN ({selectedProfile.name})
+            {isLocked
+              ? '2. Profil temporairement bloqué'
+              : `2. Entrez le code PIN (${selectedProfile.name})`}
           </label>
 
           {/* Pastilles PIN */}
@@ -861,14 +971,28 @@ function LoginScreen({ adminPin, workers, onLogin }) {
             ))}
           </div>
 
-          {errorMsg && (
-            <p className="text-center text-xs font-semibold text-red-600 mb-2">
-              {errorMsg}
-            </p>
+          {isLocked ? (
+            <div className="flex items-center justify-center gap-2 rounded-2xl bg-red-50 border border-red-200 px-3 py-2.5 text-xs font-semibold text-red-700 mb-2">
+              <Lock className="w-4 h-4 shrink-0" />
+              <span>
+                Trop de tentatives. Réessayez dans{' '}
+                {formatLockRemaining(lockRemainingMs)}.
+              </span>
+            </div>
+          ) : (
+            errorMsg && (
+              <p className="text-center text-xs font-semibold text-red-600 mb-2">
+                {errorMsg}
+              </p>
+            )
           )}
 
           {/* Pavé numérique tactile */}
-          <div className="grid grid-cols-3 gap-2.5 max-w-[270px] mx-auto mt-4">
+          <div
+            className={`grid grid-cols-3 gap-2.5 max-w-[270px] mx-auto mt-4 ${
+              isLocked ? 'pointer-events-none opacity-40' : ''
+            }`}
+          >
             {[1, 2, 3, 4, 5, 6, 7, 8, 9].map((num) => (
               <button
                 key={num}

@@ -105,6 +105,9 @@ puis **Équipe → Réinitialiser les données de démo**. Cette action écrit a
 ## Sécurité
 
 - Les codes PIN ne sont jamais affichés dans l'interface (saisie masquée uniquement).
+- **Verrouillage anti-force brute :** après 3 codes PIN erronés, le profil est bloqué
+  pendant 1 heure. Le compte à rebours s'affiche et le pavé numérique est désactivé.
+  Le verrouillage est conservé après un rechargement de la page (stockage local du navigateur).
 - Modifiez le PIN Admin et les PIN de l'équipe après l'installation.
 - `.env` n'est pas versionné : ne commitez jamais `SUPABASE_SECRET_KEY` ni de code PIN.
 - Le script `supabase/schema.sql` contient des valeurs de démonstration : remplacez-les
