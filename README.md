@@ -1,4 +1,4 @@
-# Salon Coiffure POS
+# Salon Ritaj POS
 
 Application de caisse et de fidélité pour salon (React + Vite + Tailwind CSS), prête à être lancée en local.
 
@@ -16,13 +16,16 @@ npm run dev
 
 Puis ouvrir : **http://localhost:5173**
 
-Connexion de démo :
+## Connexion
 
-| Profil | PIN |
-| --- | --- |
-| Admin | `1234` |
-| Salma | `0000` |
-| Khadija | `1111` |
+L'accès se fait par code PIN à 4 chiffres (profil Admin ou membre de l'équipe).
+
+Les PIN ne sont **pas documentés dans ce dépôt**. Ils sont stockés dans la base
+(`settings.admin_pin` et `workers.pin`) et se modifient depuis l'onglet **Équipe**
+pour l'administrateur.
+
+> 🔒 Changez les codes PIN par défaut après la première connexion et ne les
+> communiquez jamais dans le dépôt, un ticket ou une capture d'écran.
 
 > Le serveur écoute sur le réseau local (`host: true`). Depuis un téléphone connecté au même Wi-Fi :
 > `http://IP-DE-VOTRE-PC:5173` (l'IP est aussi affichée par Vite au démarrage).
@@ -99,6 +102,14 @@ puis **Équipe → Réinitialiser les données de démo**. Cette action écrit a
 > permet de lire et d'écrire sans authentification Supabase. Pour une mise en production,
 > ajoutez Supabase Auth et remplacez ces politiques par des règles restrictives.
 
+## Sécurité
+
+- Les codes PIN ne sont jamais affichés dans l'interface (saisie masquée uniquement).
+- Modifiez le PIN Admin et les PIN de l'équipe après l'installation.
+- `.env` n'est pas versionné : ne commitez jamais `SUPABASE_SECRET_KEY` ni de code PIN.
+- Le script `supabase/schema.sql` contient des valeurs de démonstration : remplacez-les
+  avant d'utiliser l'application en production.
+
 ## Commandes utiles
 
 ```bash
@@ -110,7 +121,7 @@ npm run preview  # prévisualiser le build
 ## Structure
 
 ```
-salon-coiffure-pos/
+salon-ritaj-pos/
 ├── .env
 ├── .env.example
 ├── .opencode/

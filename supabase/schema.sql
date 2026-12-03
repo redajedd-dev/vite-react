@@ -1,7 +1,9 @@
 -- ============================================================================
--- Salon Coiffure POS — schéma Supabase
+-- Salon Ritaj POS — schéma Supabase
 -- À exécuter dans Supabase > SQL Editor si vous souhaitez brancher
 -- l'application sur votre base (voir la note dans README.md).
+-- ⚠️ Les valeurs ci-dessous sont des données de démonstration : changez les
+-- codes PIN après la première connexion.
 -- ============================================================================
 
 create table if not exists public.settings (

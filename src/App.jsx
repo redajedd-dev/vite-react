@@ -531,7 +531,7 @@ export default function App() {
             </div>
             <div>
               <h1 className="font-bold text-base text-stone-900 leading-tight">
-                Éclat & Beauté POS
+                Salon Ritaj POS
               </h1>
               <div className="flex items-center gap-1.5 text-xs">
                 <span
@@ -770,7 +770,7 @@ function LoginScreen({ adminPin, workers, onLogin }) {
             <Scissors className="w-8 h-8" />
           </div>
           <h1 className="text-2xl font-extrabold text-stone-900">
-            Éclat & Beauté
+            Salon Ritaj
           </h1>
           <p className="text-sm text-stone-500 mt-1">
             Système Caisse & Fidélité • Salon Maroc
@@ -906,23 +906,9 @@ function LoginScreen({ adminPin, workers, onLogin }) {
           </div>
         </div>
 
-        {/* Aide de démonstration discrète */}
-        <div className="mt-6 pt-4 border-t border-stone-100 text-center text-xs text-stone-500 space-y-1">
-          <p className="font-medium text-stone-600">Codes PIN de test :</p>
-          <p>
-            Admin : <span className="font-mono font-bold text-rose-800">{adminPin}</span> •{' '}
-            {activeWorkers[0] ? (
-              <>
-                {activeWorkers[0].name} :{' '}
-                <span className="font-mono font-bold text-rose-800">
-                  {activeWorkers[0].pin}
-                </span>
-              </>
-            ) : (
-              'Travailleur : 0000'
-            )}
-          </p>
-        </div>
+        <p className="mt-6 pt-4 border-t border-stone-100 text-center text-[11px] text-stone-400">
+          Code PIN oublié ? Contactez l'administrateur du salon.
+        </p>
       </div>
     </div>
   );
@@ -2337,7 +2323,7 @@ function TeamScreen({
               <div>
                 <p className="font-bold text-stone-900 text-sm">{w.name}</p>
                 <p className="text-xs text-stone-500 font-mono">
-                  PIN : {w.pin} •{' '}
+                  PIN : •••• •{' '}
                   <span
                     className={
                       w.active
